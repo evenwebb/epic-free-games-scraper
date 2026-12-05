@@ -52,7 +52,7 @@ jobs:
           cache-dependency-path: requirements.txt
 
       - name: Install dependencies and scrape
-        if: steps.check.outputs.api_unchanged != 'true'
+        if: steps.check.outputs.api_unchanged != 'true' && github.event_name != 'push'
         run: |
           pip install -q -r requirements.txt
           python3 scrape_epic_games.py

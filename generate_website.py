@@ -64,36 +64,25 @@ def copy_images(db):
 
     missing_sources = []
     for filename in sorted(needed_images):
-        lower = filename.lower()
-        if not lower.endswith(_IMAGE_EXTENSIONS):
-            continue
-        source_path = os.path.join(source, filename)
-        if not os.path.exists(source_path):
-            missing_sources.append(filename)
-
-    # Copy new or modified images (only those referenced in DB)
-    for filename in needed_images:
         if not filename.lower().endswith(_IMAGE_EXTENSIONS):
             continue
         source_path = os.path.join(source, filename)
-        if not os.path.exists(source_path):
-            continue
         dest_path = os.path.join(dest, filename)
-
-        # Check if file needs copying (new or modified)
-        needs_copy = True
-        if os.path.exists(dest_path):
-            source_mtime = os.path.getmtime(source_path)
-            dest_mtime = os.path.getmtime(dest_path)
-            source_size = os.path.getsize(source_path)
-            dest_size = os.path.getsize(dest_path)
-            if source_size == dest_size and dest_mtime >= source_mtime:
-                needs_copy = False
-                skipped += 1
-
-        if needs_copy:
-            shutil.copy2(source_path, dest_path)
-            copied += 1
+        try:
+            source_stat = os.stat(source_path)
+        except FileNotFoundError:
+            missing_sources.append(filename)
+            continue
+        try:
+            dest_stat = os.stat(dest_path)
+        except FileNotFoundError:
+            dest_stat = None
+        if (dest_stat and source_stat.st_size == dest_stat.st_size
+                and dest_stat.st_mtime_ns >= source_stat.st_mtime_ns):
+            skipped += 1
+            continue
+        shutil.copy2(source_path, dest_path)
+        copied += 1
 
     # Remove images from dest that are no longer needed
     for filename in dest_files:
@@ -261,12 +250,23 @@ def export_data_json(db):
     tmp = data_file + '.tmp'
     try:
         with open(tmp, 'w', encoding='utf-8') as f:
-            json.dump(data_export, f, indent=2, ensure_ascii=False)
+            json.dump(data_export, f, separators=(',', ':'), ensure_ascii=False)
         os.replace(tmp, data_file)
     except OSError:
         if os.path.exists(tmp):
             os.remove(tmp)
         raise
+
+    fields = ("id", "detailSlug", "name", "link", "rating", "image",
+              "originalPrice", "currency", "offerType", "firstFreeDate")
+    browser_data = {
+        **data_export,
+        "allGames": [{key: game[key] for key in fields} for game in data_export["allGames"]],
+    }
+    browser_file = 'website/data/browse.json'
+    with open(browser_file + '.tmp', 'w', encoding='utf-8') as f:
+        json.dump(browser_data, f, separators=(',', ':'), ensure_ascii=False)
+    os.replace(browser_file + '.tmp', browser_file)
 
     print(f"Exported {len(all_games_pc)} PC games to {data_file}")
     return data_export
@@ -760,14 +760,31 @@ def generate_manifest():
 
 def generate_sw():
     """Generate minimal service worker for offline caching."""
-    sw = """const CACHE = 'epic-free-games-v1';
+    sw = """const CACHE = 'epic-free-games-v2';
 const URLS = ['/epic-free-games-scraper/', '/epic-free-games-scraper/css/styles.css',
     '/epic-free-games-scraper/css/timeline.css', '/epic-free-games-scraper/js/app.js',
     '/epic-free-games-scraper/js/upcoming.js', '/epic-free-games-scraper/js/timeline.js',
     '/epic-free-games-scraper/js/stats.js', '/epic-free-games-scraper/js/search.js',
-    '/epic-free-games-scraper/data/games.json'];
-self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(URLS))));
-self.addEventListener('fetch', e => e.respondWith(caches.match(e.request).then(r => r || fetch(e.request))));
+    '/epic-free-games-scraper/data/browse.json'];
+self.addEventListener('install', event => {
+    event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(URLS)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', event => {
+    event.waitUntil(caches.keys().then(keys => Promise.all(keys
+        .filter(key => key.startsWith('epic-free-games-') && key !== CACHE)
+        .map(key => caches.delete(key)))).then(() => self.clients.claim()));
+});
+self.addEventListener('fetch', event => {
+    const url = new URL(event.request.url);
+    if (event.request.method !== 'GET' || url.origin !== self.location.origin || !URLS.includes(url.pathname)) return;
+    event.respondWith(fetch(event.request).then(response => {
+        if (response.ok) {
+            const copy = response.clone();
+            event.waitUntil(caches.open(CACHE).then(cache => cache.put(event.request, copy)).catch(() => {}));
+        }
+        return response;
+    }).catch(async () => (await caches.match(event.request)) || Response.error()));
+});
 """
     with open('website/sw.js', 'w', encoding='utf-8') as f:
         f.write(sw)

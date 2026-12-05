@@ -45,6 +45,7 @@ jobs:
         run: |
           test -f website/index.html
           test -f website/data/games.json
+          test -f website/data/browse.json
           test -f website/css/styles.css
           test -f website/css/timeline.css
           test -f website/js/app.js

@@ -6,7 +6,6 @@ A complete system for tracking Epic Games Store free games since 2018, featuring
 
 [![License](https://img.shields.io/badge/license-GPL--3.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.11+-blue.svg)](https://www.python.org/)
-[![Games Tracked](https://img.shields.io/badge/games-623-brightgreen.svg)](https://evenwebb.github.io/epic-free-games-scraper/)
 
 ---
 
@@ -31,16 +30,15 @@ A complete system for tracking Epic Games Store free games since 2018, featuring
 ## Features
 
 ### Data Collection
-- **623 PC games tracked** from December 2018 to present
-- **688 total promotions** including repeat free periods
+- PC game and add-on offers tracked from December 2018 to present
 - SQLite database with full promotion history and FTS5 full-text search
-- Automatic image fetching with ETag caching — JPG and WebP output
+- Cached image downloads and retries — JPG and WebP output
 - Price data captured in GBP (via GB storefront locale)
 - No manual updates needed for day-to-day runs
 
 ### Static Website
 - Timeline view of all free games by year and month with lazy loading
-- Full-text search (SQLite FTS5) with year, offer type, and sort filters
+- Browser title search with year, offer type and sort filters
 - Individual game detail pages with metadata, price history, and promotion timeline
 - Hero section showing current free games with countdown timers
 - Coming Soon section for upcoming free games
@@ -54,7 +52,7 @@ A complete system for tracking Epic Games Store free games since 2018, featuring
 ### Automated Scraping
 - Uses official Epic Games API (no HTML scraping)
 - Modular design: `scrape_epic_games.py`, `epic_client.py`, `image_processor.py`, `db_manager.py`, `epic_config.py`
-- Runs automatically daily at 4pm UK time via GitHub Actions
+- Runs automatically daily at 16:07 UTC, with extra December and January checks via GitHub Actions
 - API hash check skips heavy work when the free games payload hasn't changed
 - Database and images committed back to the repo automatically
 
@@ -93,6 +91,15 @@ cd website
 python3 -m http.server 8000
 # Open http://localhost:8000
 ```
+
+### Historical imports and timestamps
+
+Apply a reviewed manifest with `python scripts/import_history.py scripts/history_backfill.json`.
+The importer uses Epic offer IDs and offset-aware start and end times. It matches
+equivalent UTC start times on repeat imports. DLC, add-ons, editions and bundles
+retain their offer types. The archive uses UTC dates and keeps daily holiday
+promotions as individual offers. See [Performance](PERFORMANCE.md) for the
+build and browser delivery paths.
 
 ### First Time Setup
 
@@ -151,7 +158,7 @@ The website is automatically deployed to GitHub Pages via GitHub Actions.
    ```
 
 3. **GitHub Actions will automatically**:
-   - Check daily (4pm UK) whether the Epic API payload changed
+   - Check at 16:07 UTC daily, and at 17:23 and 20:23 UTC in December and January
    - When changed: run the scraper, then regenerate the site and deploy if the database or images changed
    - Commit database / image / `.api_hash` updates back to the repository
 
@@ -163,7 +170,7 @@ You can manually trigger the workflow:
 - Go to Actions tab → "Scrape Epic Games and Deploy to GitHub Pages"
 - Click "Run workflow"
 
-> **Tip**: Delete `output/.api_hash` and push to force the scraper to run on the next workflow execution, even if the API payload hasn't changed.
+> **Tip**: Use Run workflow to force a scrape. Pushes regenerate and deploy from the committed database without fetching Epic.
 
 ---
 
@@ -262,7 +269,7 @@ stats = db.get_statistics()
 
 Runs automatically with:
 
-**Schedule**: Daily around 4pm UK time (**15:00** and **16:00 UTC** cron lines cover BST vs GMT).
+**Schedule**: 16:07 UTC daily, plus 17:23 and 20:23 UTC in December and January. GitHub may queue scheduled runs.
 
 **Triggers**:
 - Schedule (cron)
@@ -272,7 +279,7 @@ Runs automatically with:
 **Flow** (single job, optimized):
 1. Shallow checkout
 2. Run **`scripts/api_hash_check.py`** — if the API payload matches `output/.api_hash`, the workflow skips installing Python dependencies, running `scrape_epic_games.py`, and all commit/deploy steps (fast path)
-3. If the API changed: set up **Python 3.11**, install dependencies, run **`scrape_epic_games.py`**
+3. If the API changed: set up **Python 3.12**, install dependencies, run **`scrape_epic_games.py`**
 4. If `output/epic_games.db` or `output/images/` changed: run **`generate_website.py`**, commit outputs, configure Pages, upload artifact, deploy (with one retry on deploy failure)
 5. If only the hash metadata needs updating: commit **`output/.api_hash`**
 
@@ -282,7 +289,7 @@ Runs automatically with:
 
 On push / PR to **main** (same `paths-ignore` for Markdown-only changes):
 
-1. Shallow checkout, Python **3.11**, pip cache
+1. Shallow checkout, Python **3.12**, pip cache
 2. `pip install -r requirements.txt`
 3. **`pytest`**
 4. **`generate_website.py`** against the committed DB
@@ -294,15 +301,15 @@ On push / PR to **main** (same `paths-ignore` for Markdown-only changes):
 
 ## Known Limitations
 
-- **Game ratings unavailable since November 2025**: Epic removed ratings from the public free games API. 65 of 623 games have no rating. No publicly accessible Epic API currently provides this data. IGDB or Steam APIs could be potential alternative sources.
+- **Game ratings unavailable since November 2025**: Epic removed ratings from the public free games API. Some games have no rating. No publicly accessible Epic API currently provides this data. IGDB or Steam APIs could be potential alternative sources.
 - **Price data limited to current promotions**: The scraper only captures prices while games are in the free games API (typically 1-2 weeks). Historical prices for older promotions may not be available.
 
 ---
 
 ## Requirements
 
-- **Python 3.11+** (matches CI)
-- See **`requirements.txt`**: `requests`, `Pillow`, `pytest`
+- **Python 3.11+** (CI uses 3.12)
+- See **`requirements.txt`**: `requests`, `Pillow`, `pytest`, `pytest-cov`
 
 ```bash
 pip install -r requirements.txt

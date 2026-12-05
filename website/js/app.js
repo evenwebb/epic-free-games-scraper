@@ -7,7 +7,7 @@ let filteredGames = [];
 // Load games data from JSON
 async function loadGamesData() {
     try {
-        const response = await fetch('data/games.json');
+        const response = await fetch('data/browse.json');
         gamesData = await response.json();
         console.log(`Loaded ${gamesData.allGames.length} games from database`);
         return gamesData;
