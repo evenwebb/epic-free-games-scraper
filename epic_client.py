@@ -6,7 +6,7 @@ import json
 import os
 import re
 import socket
-from datetime import datetime
+from datetime import datetime, timezone
 from functools import lru_cache
 from urllib.parse import urlparse
 
@@ -204,7 +204,7 @@ def extract_game_metadata(game):
         'mapping_slug': mapping_slug,
         'product_slug': game.get('productSlug'),
         'url_slug': game.get('urlSlug'),
-        'offer_type': game.get('offerType'),
+        'offer_type': classify_offer(game),
         'listing_status': game.get('status'),
         'is_code_redemption_only': bool(game.get('isCodeRedemptionOnly')),
         'effective_date': game.get('effectiveDate'),
@@ -254,6 +254,18 @@ def epic_free_discount_percentage(offer):
         return None
 
 
+def classify_offer(game):
+    """Prefer catalog metadata over title keywords such as 'Pack' or 'Edition'."""
+    offer_type = game.get("offerType")
+    paths = {entry.get("path", "").lower() for entry in game.get("categories") or []
+             if isinstance(entry, dict) and isinstance(entry.get("path"), str)}
+    if offer_type in {"DLC", "ADD_ON"}:
+        return offer_type
+    if any(path == "addons" or path.startswith("addons/") for path in paths):
+        return "ADD_ON"
+    return offer_type
+
+
 def parse_offer_iso_dates(offer, game_title='?'):
     """Return (start, end) as timezone-aware datetimes, or (None, None) if invalid."""
     if not isinstance(offer, dict):
@@ -265,7 +277,9 @@ def parse_offer_iso_dates(offer, game_title='?'):
     try:
         start = datetime.fromisoformat(str(start_raw).replace('Z', '+00:00'))
         end = datetime.fromisoformat(str(end_raw).replace('Z', '+00:00'))
-        return start, end
+        if start.utcoffset() is None or end.utcoffset() is None or end <= start:
+            raise ValueError("Expected an ordered window with UTC offsets")
+        return start.astimezone(timezone.utc), end.astimezone(timezone.utc)
     except (ValueError, TypeError) as e:
         print(f"Skipping offer with bad dates for {game_title!r}: {e}")
         return None, None

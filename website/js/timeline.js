@@ -119,8 +119,8 @@ function groupGamesByDate(games) {
 
     games.forEach(game => {
         const date = new Date(game.firstFreeDate);
-        const year = date.getFullYear();
-        const month = date.toLocaleDateString('en-GB', { month: 'long' });
+        const year = date.getUTCFullYear();
+        const month = date.toLocaleDateString('en-GB', { month: 'long', timeZone: 'UTC' });
 
         if (!grouped[year]) {
             grouped[year] = {};

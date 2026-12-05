@@ -95,7 +95,7 @@ function updateChart(filteredData) {
     // Group filtered games by year
     const gamesByYear = {};
     filteredData.forEach(game => {
-        const year = new Date(game.firstFreeDate).getFullYear();
+        const year = new Date(game.firstFreeDate).getUTCFullYear();
         gamesByYear[year] = (gamesByYear[year] || 0) + 1;
     });
 

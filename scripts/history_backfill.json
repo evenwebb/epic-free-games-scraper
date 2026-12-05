@@ -1,0 +1,90 @@
+[
+  {
+    "id": "283939b792814f5e87d8bdd5a8375fac",
+    "title": "LEGO® Star Wars™: The Skywalker Saga",
+    "url": "https://store.epicgames.com/en-GB/p/lego-star-wars-the-skywalker-saga",
+    "type": "BASE_GAME",
+    "start": "2025-05-04T15:00:00Z",
+    "end": "2025-05-05T15:00:00Z",
+    "sources": [
+      "https://egdata.app/freebies",
+      "https://www.epicfree.games/epic-free-games-history"
+    ]
+  },
+  {
+    "id": "9142916d80f54720b01f8f62b21014be",
+    "title": "Tandem: A Tale of Shadows",
+    "url": "https://store.epicgames.com/en-GB/p/tandem-a-tale-of-shadows-c3f55e",
+    "type": "BASE_GAME",
+    "start": "2023-10-26T15:00:00Z",
+    "end": "2023-11-02T16:00:00Z",
+    "sources": [
+      "https://egdata.app/freebies",
+      "https://www.epicfree.games/epic-free-games-history"
+    ]
+  },
+  {
+    "id": "ee7f3c6725fd4fd4b8aeab8622cb770e",
+    "title": "Shadow of the Tomb Raider: Definitive Edition",
+    "url": "https://store.epicgames.com/en-GB/p/shadow-of-the-tomb-raider",
+    "type": "BASE_GAME",
+    "start": "2022-09-01T15:00:00Z",
+    "end": "2022-09-08T15:00:00Z",
+    "sources": [
+      "https://egdata.app/freebies",
+      "https://www.epicfree.games/epic-free-games-history"
+    ]
+  },
+  {
+    "id": "3bc256d2117b4415b25a2c7d756392f4",
+    "title": "Nioh: The Complete Edition",
+    "url": "https://store.epicgames.com/en-GB/p/nioh-the-complete-edition",
+    "type": "BASE_GAME",
+    "start": "2021-09-09T15:00:00Z",
+    "end": "2021-09-16T15:00:00Z",
+    "sources": [
+      "https://egdata.app/freebies",
+      "https://www.epicfree.games/epic-free-games-history"
+    ]
+  },
+  {
+    "id": "822ad2aee1ff4b2da5dd03a995527821",
+    "title": "Saints Row: The Third Remastered",
+    "url": "https://store.epicgames.com/en-GB/p/saints-row-the-third-remastered",
+    "type": "BASE_GAME",
+    "start": "2021-08-26T15:00:00Z",
+    "end": "2021-09-02T15:00:00Z",
+    "sources": [
+      "https://egdata.app/freebies",
+      "https://www.epicfree.games/epic-free-games-history"
+    ]
+  },
+  {
+    "id": "c3bb66a9e2064fa580597cee86cbc1df",
+    "title": "Minit",
+    "url": "https://store.epicgames.com/en-GB/p/minit",
+    "type": "BASE_GAME",
+    "start": "2021-08-05T15:00:00Z",
+    "end": "2021-08-12T15:00:00Z",
+    "sources": [
+      "https://egdata.app/freebies",
+      "https://www.epicfree.games/epic-free-games-history"
+    ],
+    "replaces": [
+      "Speed Brawl",
+      "2021-08-05T16:00:00Z"
+    ]
+  },
+  {
+    "id": "4fc245c9e77a4560a31e0dc77e89d716",
+    "title": "A Total War Saga: TROY",
+    "url": "https://store.epicgames.com/en-GB/p/a-total-war-saga-troy",
+    "type": "BASE_GAME",
+    "start": "2020-08-13T15:00:00Z",
+    "end": "2020-08-14T15:00:00Z",
+    "sources": [
+      "https://egdata.app/freebies",
+      "https://www.epicfree.games/epic-free-games-history"
+    ]
+  }
+]

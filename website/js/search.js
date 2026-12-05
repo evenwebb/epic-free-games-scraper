@@ -66,7 +66,7 @@ function applyFilters() {
     if (year && year !== 'all') {
         filtered = filtered.filter(game => {
             if (!game.firstFreeDate) return false;
-            const gameYear = new Date(game.firstFreeDate).getFullYear();
+            const gameYear = new Date(game.firstFreeDate).getUTCFullYear();
             return !isNaN(gameYear) && gameYear.toString() === year;
         });
     }

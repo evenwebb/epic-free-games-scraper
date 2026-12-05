@@ -349,7 +349,7 @@ class DatabaseManager:
                 # Check if this exact promotion already exists
                 cursor.execute("""
                     SELECT id FROM promotions
-                    WHERE game_id = ? AND start_date = ? AND end_date = ?
+                    WHERE game_id = ? AND julianday(start_date) = julianday(?) AND julianday(end_date) = julianday(?)
                 """, (promo_data['game_id'], promo_data['start_date'], promo_data['end_date']))
 
                 if cursor.fetchone():
@@ -373,14 +373,14 @@ class DatabaseManager:
             cursor.execute("""
                 UPDATE promotions
                 SET status = 'expired', last_checked = CURRENT_TIMESTAMP
-                WHERE status != 'expired' AND end_date < ?
+                WHERE status != 'expired' AND julianday(end_date) <= julianday(?)
             """, (now,))
 
             # Update to 'current' if start_date has passed and end_date hasn't
             cursor.execute("""
                 UPDATE promotions
                 SET status = 'current', last_checked = CURRENT_TIMESTAMP
-                WHERE status = 'upcoming' AND start_date <= ? AND end_date >= ?
+                WHERE status = 'upcoming' AND julianday(start_date) <= julianday(?) AND julianday(end_date) > julianday(?)
             """, (now, now))
 
             print(f"Updated promotion statuses at {now}")
