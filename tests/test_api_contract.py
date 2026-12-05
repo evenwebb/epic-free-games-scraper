@@ -124,3 +124,19 @@ def test_validate_url():
     assert not validate_url("http://example.com")
     assert not validate_url("ftp://example.com/file")
     assert validate_url("https://example.com/image.jpg")
+
+def test_fetch_catalog_retries_graphql_errors(monkeypatch):
+    from unittest.mock import Mock
+    from scrape_epic_games import fetch_catalog
+
+    payload = _load_fixture()
+    responses = [Mock(), Mock()]
+    responses[0].json.return_value = {"data": None, "errors": [{"message": "Unavailable"}]}
+    responses[1].json.return_value = payload
+    session = Mock()
+    session.get.side_effect = responses
+    monkeypatch.setattr("scrape_epic_games.time.sleep", lambda _: None)
+
+    assert fetch_catalog(session, epic_config.FREE_GAMES_PROMOTIONS_URL)[0] == payload
+    assert session.get.call_count == 2
+    assert "headers" not in session.get.call_args.kwargs

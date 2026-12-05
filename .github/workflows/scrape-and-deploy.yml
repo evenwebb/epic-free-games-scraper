@@ -36,7 +36,12 @@ jobs:
 
       - name: Check if API response changed
         id: check
-        run: python3 scripts/api_hash_check.py
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            echo "api_unchanged=false" >> "$GITHUB_OUTPUT"
+          else
+            python3 scripts/api_hash_check.py
+          fi
 
       - uses: actions/setup-python@v7
         if: steps.check.outputs.api_unchanged != 'true'
@@ -80,6 +85,10 @@ jobs:
                 push origin HEAD:main; then
                 break
               fi
+              if [ "$attempt" -eq 3 ]; then
+                echo "::error::Could not push generated data after three attempts"
+                exit 1
+              fi
               echo "Push attempt $attempt failed, retrying..."
               git pull --rebase origin main
             done
@@ -101,6 +110,10 @@ jobs:
                 -c "http.https://github.com/.extraheader=AUTHORIZATION: basic ${auth_header}" \
                 push origin HEAD:main; then
                 break
+              fi
+              if [ "$attempt" -eq 3 ]; then
+                echo "::error::Could not push generated data after three attempts"
+                exit 1
               fi
               echo "Push attempt $attempt failed, retrying..."
               git pull --rebase origin main

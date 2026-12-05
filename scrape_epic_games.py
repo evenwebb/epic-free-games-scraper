@@ -14,6 +14,7 @@ import epic_config
 from db_manager import DatabaseManager
 from epic_client import (
     Config,
+    catalog_elements,
     compute_api_hash,
     epic_free_discount_percentage,
     extract_game_metadata,
@@ -21,12 +22,10 @@ from epic_client import (
     get_game_image_url,
     get_game_link,
     get_game_price,
-    load_etag,
     load_previous_api_hash,
     parse_offer_iso_dates,
     sanitize_filename,
     save_api_hash,
-    save_etag,
 )
 from image_processor import (
     apply_successful_image_updates_to_db,
@@ -195,6 +194,25 @@ def cleanup_legacy_next_game_files(kept_basenames):
                 print(f"Failed to remove {filename}: {e}")
 
 
+def fetch_catalog(session, url):
+    """Retry temporary HTTP failures and invalid upstream payloads."""
+    for attempt in range(1, 4):
+        try:
+            response = session.get(url, timeout=Config.API_REQUEST_TIMEOUT)
+            response.raise_for_status()
+            payload = response.json()
+            return payload, catalog_elements(payload)
+        except requests.HTTPError as exc:
+            if exc.response.status_code not in {408, 429, 500, 502, 503, 504} or attempt == 3:
+                raise
+            print(f"Epic API attempt {attempt}/3 failed: HTTP {exc.response.status_code}", flush=True)
+        except (requests.ConnectionError, requests.Timeout, ValueError) as exc:
+            print(f"Epic API attempt {attempt}/3 failed: {exc}", flush=True)
+            if attempt == 3:
+                raise
+        time.sleep(2 ** (attempt - 1))
+
+
 def scrape_epic_free_games():
     db = DatabaseManager()
     os.makedirs(Config.IMAGES_DIR, exist_ok=True)
@@ -210,54 +228,11 @@ def scrape_epic_free_games():
     run_started = time.monotonic()
 
     try:
-        db.update_promotion_status()
-
         api_url = epic_config.FREE_GAMES_PROMOTIONS_URL
 
         print("Fetching free games from Epic Games API...")
-        headers = {}
-        etag = load_etag()
-        if etag:
-            headers['If-None-Match'] = etag
-        response = session.get(api_url, timeout=Config.API_REQUEST_TIMEOUT, headers=headers)
-
-        if response.status_code == 304:
-            print("API returned 304 Not Modified (ETag match) — nothing changed")
-            save_etag(etag)
-            maintenance_tasks, mystery_updates = collect_retry_and_mystery_download_tasks(
-                all_games, []
-            )
-            successful_downloads, failed_downloads = run_parallel_image_downloads(
-                maintenance_tasks, session
-            )
-            apply_successful_image_updates_to_db(db, successful_downloads, mystery_updates)
-            clear_orphaned_game_image_filenames(db)
-            db.record_scrape_run(games_found=0, new_games=0, current=0, upcoming=0, success=True)
-            db.update_statistics_cache()
-            write_scrape_run_summary({
-                'success': True, 'early_exit_etag': True,
-                'duration_seconds': round(time.monotonic() - run_started, 3),
-                'image_download_tasks': len(maintenance_tasks),
-                'image_download_failures': [
-                    {'game': r['game'], 'error': r.get('error', '')}
-                    for r in failed_downloads
-                ],
-            })
-            return
-
-        response.raise_for_status()
-        new_etag = response.headers.get('ETag')
-        if new_etag:
-            save_etag(new_etag)
-
-        api_data = response.json()
-
-        try:
-            games = api_data['data']['Catalog']['searchStore']['elements']
-        except (KeyError, TypeError) as e:
-            raise ValueError(f"Unexpected API response structure: {e}") from e
-        if not isinstance(games, list):
-            raise ValueError("API did not return a list of games")
+        api_data, games = fetch_catalog(session, api_url)
+        db.update_promotion_status()
 
         current_hash = compute_api_hash(api_data)
         previous_hash = load_previous_api_hash()

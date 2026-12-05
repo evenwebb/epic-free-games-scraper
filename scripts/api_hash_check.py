@@ -21,6 +21,7 @@ if _REPO_ROOT not in sys.path:
     sys.path.insert(0, _REPO_ROOT)
 
 import epic_config  # noqa: E402
+from epic_client import catalog_elements  # noqa: E402
 
 _BLOCKED_IP_RANGES = [
     ipaddress.ip_network('10.0.0.0/8'),
@@ -76,33 +77,20 @@ def main() -> int:
     try:
         with urllib.request.urlopen(req, timeout=60) as resp:
             raw = resp.read()
-    except urllib.error.HTTPError as e:
-        print(f"HTTP error fetching API: {e.code} {e.reason}", file=sys.stderr)
-        return 1
-    except urllib.error.URLError as e:
-        print(f"Network error fetching API: {e.reason}", file=sys.stderr)
-        return 1
+        data = json.loads(raw)
+        catalog_elements(data)
+    except (OSError, ValueError) as exc:
+        print(f"API precheck failed: {exc}. Running the scraper with retries.", file=sys.stderr)
+        unchanged = False
+    else:
+        current = hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest()
+        prev = ""
+        if os.path.isfile(hash_file):
+            with open(hash_file, encoding="utf-8") as f:
+                prev = f.read().strip()
+        unchanged = bool(prev and current == prev)
 
-    try:
-        data = json.loads(raw.decode())
-    except json.JSONDecodeError as e:
-        print(f"Invalid JSON from API: {e}", file=sys.stderr)
-        return 1
-
-    current = hashlib.sha256(
-        json.dumps(data, sort_keys=True).encode()
-    ).hexdigest()
-    prev = ""
-    if os.path.isfile(hash_file):
-        with open(hash_file, encoding="utf-8") as f:
-            prev = f.read().strip()
-
-    unchanged = bool(prev and current == prev)
-    print(
-        "✓ API unchanged - skipping scrape"
-        if unchanged
-        else "API changed - running full scrape"
-    )
+    print("API unchanged - skipping scrape" if unchanged else "Running full scrape")
 
     github_output = os.environ.get("GITHUB_OUTPUT")
     if github_output:

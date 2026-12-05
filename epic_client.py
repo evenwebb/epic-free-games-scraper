@@ -12,6 +12,25 @@ from urllib.parse import urlparse
 
 import epic_config
 
+def catalog_elements(payload):
+    """Reject GraphQL errors and incomplete catalog responses before caching."""
+    errors = payload.get("errors") if isinstance(payload, dict) else None
+    if errors:
+        details = errors if isinstance(errors, list) else [errors]
+        messages = [
+            str(item.get("message", "Unknown GraphQL error"))[:200]
+            for item in details[:3] if isinstance(item, dict)
+        ]
+        raise ValueError("Epic GraphQL errors: " + ("; ".join(messages) or "unspecified"))
+    try:
+        elements = payload["data"]["Catalog"]["searchStore"]["elements"]
+    except (KeyError, TypeError) as exc:
+        raise ValueError("Epic API response has no catalog elements") from exc
+    if not isinstance(elements, list) or any(not isinstance(game, dict) for game in elements):
+        raise ValueError("Epic API returned invalid catalog elements")
+    return elements
+
+
 # Common Epic Games Store tag ID -> genre name mapping
 # Sourced from the Epic catalog API; extended as new tags appear
 _TAG_NAMES = {
