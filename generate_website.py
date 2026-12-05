@@ -284,6 +284,38 @@ def format_price(amount, currency='GBP'):
     else:
         return f'{amount:,.0f} {currency}'
 
+def holiday_event_banner(games, now=None):
+    """Render seasonal flair only when the catalog supplies evidence."""
+    from datetime import timedelta
+
+    now = now or datetime.now(timezone.utc)
+    if not (now.month == 12 or (now.month == 1 and now.day <= 7)):
+        return ""
+    daily = announced = False
+    for game in games:
+        try:
+            start = datetime.fromisoformat(game["startDate"].replace("Z", "+00:00"))
+            end = datetime.fromisoformat(game["endDate"].replace("Z", "+00:00"))
+            if end <= now or start > now + timedelta(days=7):
+                continue
+            title = game["name"].casefold()
+            announced |= "mystery game" in title and "holiday" in title
+            daily |= start <= now and end - start == timedelta(hours=24)
+        except (KeyError, ValueError, TypeError, AttributeError):
+            continue
+    if not (announced or daily):
+        return ""
+    message = (
+        "A 24-hour giveaway is live. Check the countdown below."
+        if daily else "A holiday mystery giveaway has been announced. See upcoming offers."
+    )
+    return (
+        '<aside class="holiday-event" aria-label="Epic holiday giveaways">'
+        '<strong>&#10052; Epic Holiday Giveaways</strong>'
+        f'<p>{message}</p></aside>'
+    )
+
+
 def generate_html(data):
     """Generate index.html from template"""
     print("Generating HTML...")
@@ -406,6 +438,14 @@ def generate_html(data):
             <button id="themeToggle" class="theme-toggle" aria-label="Toggle dark/light mode" title="Toggle theme">&#9788;</button>
         </div>
     </header>
+
+    <style>
+        .holiday-event {{ max-width: 64rem; margin: 1.5rem auto; padding: 1rem;
+            text-align: center; border: 1px solid #60c6bf; border-radius: .75rem;
+            color: #f5fbff; background: #123d46; }}
+        .holiday-event p {{ margin: .25rem 0 0; }}
+    </style>
+    {holiday_event_banner([*current_games, *data.get("upcomingGames", [])])}
 
     <!-- Current Free Games Hero Section -->
     <section class="hero-section" id="current-games">
@@ -658,7 +698,7 @@ def generate_current_games_html(games):
         dur = game.get('freeDurationHours')
         if dur:
             days = int(dur / 24)
-            label = f'{days} days' if days >= 1 else f'{int(dur)} hours'
+            label = f'{days} days' if days > 1 and dur % 24 == 0 else f'{dur:g} hours'
             duration_badge = f'<span class="badge badge-duration">Free for {label}</span>'
 
         recurring_badge = ''

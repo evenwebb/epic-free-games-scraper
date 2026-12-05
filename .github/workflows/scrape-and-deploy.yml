@@ -2,8 +2,9 @@ name: Scrape Epic Games and Deploy to GitHub Pages
 
 on:
   schedule:
-    # 4pm UK = 16:00 UTC year-round (4pm GMT in winter, 5pm BST in summer)
-    - cron: '0 16 * * *'
+    # Check after the usual rotation and retry later during the holiday season.
+    - cron: '7 16 * * *'
+    - cron: '23 17,20 * 12,1 *'
   workflow_dispatch:
   push:
     branches: [main]
@@ -37,7 +38,7 @@ jobs:
       - name: Check if API response changed
         id: check
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] || [ "${{ github.event_name }}" = "push" ]; then
             echo "api_unchanged=false" >> "$GITHUB_OUTPUT"
           else
             python3 scripts/api_hash_check.py
@@ -61,7 +62,7 @@ jobs:
         if: steps.check.outputs.api_unchanged != 'true'
         run: |
           # Only build/deploy when db or images changed - skip if only .api_hash changed
-          if git diff --quiet output/epic_games.db output/images/ 2>/dev/null; then
+          if [ "${{ github.event_name }}" != "push" ] && git diff --quiet output/epic_games.db output/images/ 2>/dev/null; then
             echo "changed=false" >> $GITHUB_OUTPUT
           else
             echo "changed=true" >> $GITHUB_OUTPUT
