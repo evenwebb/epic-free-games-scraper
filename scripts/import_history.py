@@ -28,8 +28,9 @@ def apply_history(db, records):
             game_id, = db.execute(
                 "SELECT id FROM games WHERE epic_id=? AND platform='PC'", (record["id"],)
             ).fetchone()
-            if record.get("replaces"):
-                old_title, old_start = record["replaces"]
+            replacements = [record.get("replaces"), record.get("also_replaces")]
+            for replacement in filter(None, replacements):
+                old_title, old_start = replacement
                 db.execute(
                     """DELETE FROM promotions WHERE platform='PC'
                        AND julianday(start_date)=julianday(?)

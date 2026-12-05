@@ -106,6 +106,10 @@ function createUpcomingGameCard(game) {
     titleLink.textContent = game.name;
     title.appendChild(titleLink);
     content.appendChild(title);
+    const type = document.createElement('span');
+    type.className = 'offer-chip';
+    type.textContent = game.offerLabel || 'Unclassified offer';
+    content.appendChild(type);
 
     // Price (if available)
     if (game.originalPrice && game.originalPrice > 0) {

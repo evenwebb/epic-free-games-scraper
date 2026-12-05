@@ -90,8 +90,13 @@ def test_resolve_tag_names():
 
 
 def test_get_game_image_url():
-    game = {"keyImages": [{"type": "Thumbnail", "url": "thumb.jpg"}, {"type": "OfferImageWide", "url": "wide.jpg"}]}
-    assert get_game_image_url(game) == "wide.jpg"
+    game = {"keyImages": [
+        {"type": "Thumbnail", "url": "https://example.com/thumb.jpg"},
+        {"type": "OfferImageWide", "url": None},
+        {"type": "OfferImageWide", "url": "https://example.com/small.jpg", "width": 400, "height": 225},
+        {"type": "OfferImageWide", "url": "https://example.com/wide.jpg", "width": 1600, "height": 900},
+    ]}
+    assert get_game_image_url(game) == "https://example.com/wide.jpg"
     assert get_game_image_url({}) is None
     assert get_game_image_url({"keyImages": []}) is None
 

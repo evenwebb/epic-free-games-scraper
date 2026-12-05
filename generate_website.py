@@ -33,6 +33,12 @@ def ensure_directory(path):
     """Create directory if it doesn't exist"""
     os.makedirs(path, exist_ok=True)
 
+OFFER_LABELS = {
+    'BASE_GAME': 'Full game', 'DLC': 'DLC', 'ADD_ON': 'Add-on',
+    'EDITION': 'Edition', 'BUNDLE': 'Bundle', 'OTHERS': 'Other offer',
+}
+
+
 def copy_images(db):
     """
     Incrementally sync game images to website directory.
@@ -173,6 +179,7 @@ def export_data_json(db):
             'sellerName': game.get('seller_name'),
             'sellerId': game.get('seller_id'),
             'offerType': game.get('offer_type'),
+            'offerLabel': OFFER_LABELS.get(game.get('offer_type'), 'Unclassified offer'),
             'listingStatus': game.get('listing_status'),
             'isCodeRedemptionOnly': bool(game.get('is_code_redemption_only')),
             'isBlockchainUsed': bool(game.get('is_blockchain_used')),
@@ -258,7 +265,7 @@ def export_data_json(db):
         raise
 
     fields = ("id", "detailSlug", "name", "link", "rating", "image",
-              "originalPrice", "currency", "offerType", "firstFreeDate")
+              "originalPrice", "currency", "offerType", "offerLabel", "firstFreeDate", "sellerName")
     browser_data = {
         **data_export,
         "allGames": [{key: game[key] for key in fields} for game in data_export["allGames"]],
@@ -498,6 +505,7 @@ def generate_html(data):
                     <option value="DLC">DLC</option>
                     <option value="EDITION">Editions</option>
                     <option value="BUNDLE">Bundles</option>
+                    <option value="unknown">Other and unclassified</option>
                 </select>
                 <select id="yearFilter" class="filter-select">
                     <option value="all">All Years</option>
@@ -721,6 +729,7 @@ def generate_current_games_html(games):
                 </div>
                 <div class="hero-card-content">
                     {title_html}
+                    <span class="offer-chip">{escape(game.get('offerLabel', 'Unclassified offer'))}</span>
                     {seller_html}
                     {start_date_html}
                     {price_html}
@@ -904,7 +913,7 @@ def generate_game_pages(data):
             real_tags = [t for t in tags.split(',') if not t.strip().isdigit()]
             if real_tags:
                 tags_html = ' '.join(f'<span class="badge badge-tag">{html.escape(t)}</span>' for t in real_tags)
-        offer_type = g.get('offerType') or ''
+        offer_type = html.escape(g.get('offerLabel', 'Unclassified offer'))
         listing_status = g.get('listingStatus') or ''
         code_only = 'Yes' if g.get('isCodeRedemptionOnly') else 'No'
         first_free_raw = g.get('firstFreeDate', '')[:10] if g.get('firstFreeDate') else ''
@@ -1075,6 +1084,7 @@ def generate_game_pages(data):
             </nav>
             <h1>{name}</h1>
             <div class="detail-meta-line">{meta_line}</div>
+            <p class="detail-meta-line">Offer type: <strong>{offer_type}</strong></p>
         </div>
     </header>
     <main class="container game-detail">

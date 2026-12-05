@@ -1,0 +1,82 @@
+[
+  {
+    "id": "archive:hitman-2016",
+    "title": "HITMAN (2016)",
+    "url": "https://store.epicgames.com/news/hitman-free-and-hitman-3",
+    "type": "BASE_GAME",
+    "start": "2020-08-27T15:00:00Z",
+    "end": "2020-09-03T15:00:00Z",
+    "sources": [
+      "https://store.epicgames.com/news/hitman-free-and-hitman-3"
+    ],
+    "note": "Published dates corroborated. UTC hour reconstructed where the source does not specify it."
+  },
+  {
+    "id": "archive:rumbleverse-boom-boxer",
+    "title": "Rumbleverse – Boom Boxer Content Pack",
+    "url": "https://store.epicgames.com/p/rumbleverse--boom-boxer-content-pack",
+    "type": "DLC",
+    "start": "2022-08-18T16:00:00Z",
+    "end": "2022-08-25T16:00:00Z",
+    "sources": [
+      "https://www.gamegrin.com/news/epic-games-store-weekly-free-game-18082022"
+    ],
+    "note": "Published dates corroborated. UTC hour reconstructed where the source does not specify it."
+  },
+  {
+    "id": "92e998e921ad4979883c19f65de8b456",
+    "title": "2064: Read Only Memories",
+    "url": "https://store.epicgames.com/p/2064-read-only-memories",
+    "type": "BASE_GAME",
+    "start": "2021-09-28T04:00:00Z",
+    "end": "2021-09-29T04:00:00Z",
+    "sources": [
+      "https://www.gamespress.com/2064-Read-Only-Memories-Free-for-One-Day-Only-Sept-28-on-Epic-Games-St"
+    ],
+    "note": "Published dates corroborated. UTC hour reconstructed where the source does not specify it."
+  },
+  {
+    "id": "1e2dec7f41314405bac12eb74c20254f",
+    "title": "Sludge Life",
+    "url": "https://store.epicgames.com/p/sludge-life",
+    "type": "BASE_GAME",
+    "start": "2020-05-28T15:00:00Z",
+    "end": "2021-05-28T15:00:00Z",
+    "sources": [
+      "https://www.youtube.com/watch?v=0eFBK-uBtsU"
+    ],
+    "note": "Published dates corroborated. UTC hour reconstructed where the source does not specify it."
+  },
+  {
+    "id": "5b99274688e9465aa9d5ca5cea176cfd",
+    "title": "Against All Odds",
+    "url": "https://store.epicgames.com/p/against-all-odds-409105",
+    "type": "BASE_GAME",
+    "start": "2023-05-04T15:00:00Z",
+    "end": "2023-05-11T15:00:00Z",
+    "sources": [
+      "https://freeepicgamessofar.com/en/games/against-all-odds/"
+    ],
+    "note": "Published dates corroborated. UTC hour reconstructed where the source does not specify it."
+  },
+  {
+    "id": "e4f007a25ee8426e97c16e994f6127e9",
+    "title": "Hogwarts Legacy",
+    "url": "https://store.epicgames.com/p/hogwarts-legacy",
+    "type": "BASE_GAME",
+    "start": "2025-12-11T16:00:00Z",
+    "end": "2025-12-18T16:00:00Z",
+    "sources": [
+      "https://store.epicgames.com/news/epic-games-holiday-sale-buyers-guide?lang=en-US"
+    ],
+    "replaces": [
+      "Hogwarts Legacy",
+      "2025-12-12T02:23:00Z"
+    ],
+    "also_replaces": [
+      "Hogwarts Legacy",
+      "2025-12-12T04:00:00Z"
+    ],
+    "note": "Start from contemporary GameGrin report, end from Epic."
+  }
+]

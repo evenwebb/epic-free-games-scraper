@@ -262,6 +262,10 @@ function createGameCard(game) {
     }
 
     body.appendChild(title);
+    const type = document.createElement('span');
+    type.className = 'offer-chip';
+    type.textContent = game.offerLabel || 'Unclassified offer';
+    body.appendChild(type);
     body.appendChild(meta);
 
     card.appendChild(imageDiv);

@@ -109,7 +109,9 @@ def download_and_convert_image(image_url, output_path, session=None):
             elif img.mode != 'RGB':
                 img = img.convert('RGB')
 
-            img.save(output_path, 'JPEG', quality=Config.IMAGE_QUALITY, optimize=Config.IMAGE_OPTIMIZE)
+            img.save(output_path, 'JPEG', quality=Config.IMAGE_QUALITY,
+                     optimize=Config.IMAGE_OPTIMIZE, progressive=True,
+                     **({'icc_profile': img.info['icc_profile']} if img.info.get('icc_profile') else {}))
 
             if _is_placeholder_image(output_path):
                 os.remove(output_path)

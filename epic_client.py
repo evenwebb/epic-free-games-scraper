@@ -218,14 +218,21 @@ def extract_game_metadata(game):
 
 def get_game_image_url(game):
     """Get the best image URL for a game."""
-    key_images = game.get('keyImages', [])
-    for image_type in ['OfferImageWide', 'OfferImageTall', 'Thumbnail', 'featuredMedia']:
-        for image in key_images:
-            if image.get('type') == image_type:
-                return image.get('url')
-    if key_images:
-        return key_images[0].get('url')
-    return None
+    images = [image for image in (game.get('keyImages') or [])
+              if isinstance(image, dict) and isinstance(image.get('url'), str)
+              and image['url'].startswith('https://')]
+    preferred = ('OfferImageWide', 'OfferImageTall', 'DieselStoreFrontWide',
+                 'DieselStoreFrontTall', 'featuredMedia', 'Thumbnail')
+    for image_type in preferred:
+        candidates = [image for image in images if image.get('type') == image_type]
+        if candidates:
+            def area(image):
+                try:
+                    return int(image.get('width') or 0) * int(image.get('height') or 0)
+                except (TypeError, ValueError):
+                    return 0
+            return max(candidates, key=area)['url']
+    return images[0]['url'] if images else None
 
 
 def get_game_price(game):

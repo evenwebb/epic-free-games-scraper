@@ -52,13 +52,18 @@ function applyFilters() {
 
     // Apply offer type filter
     if (offerType && offerType !== 'all') {
-        filtered = filtered.filter(game => game.offerType === offerType);
+        const knownTypes = ['BASE_GAME', 'ADD_ON', 'DLC', 'EDITION', 'BUNDLE'];
+        filtered = filtered.filter(game => offerType === 'unknown'
+            ? !knownTypes.includes(game.offerType)
+            : game.offerType === offerType);
     }
 
     // Apply search filter
     if (searchTerm) {
         filtered = filtered.filter(game =>
-            game.name.toLowerCase().includes(searchTerm)
+            searchTerm.split(/\s+/).every(term =>
+                [game.name, game.sellerName, game.offerLabel].some(value =>
+                    value && value.toLowerCase().includes(term)))
         );
     }
 
