@@ -39,9 +39,8 @@ output/scrape_run_summary.json
 *.db-shm
 *.db-wal
 
-# Website images directory - generated from output/images during build
-# Don't commit this to avoid duplication
-website/images/
+# Generated website - built from output/epic_games.db during CI and deploy
+website/
 
 # DO NOT ignore output directory - we need it for GitHub Actions
 # The database and images need to be committed

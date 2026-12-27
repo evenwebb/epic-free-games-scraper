@@ -127,7 +127,7 @@ python3 scrape_epic_games.py
 ```
 
 ### `generate_website.py`
-Generates the complete static website from the database. Exports `website/data/games.json`, generates individual game detail pages, index page with current/upcoming hero sections, statistics, RSS/ICS feeds, and syncs images to `website/images/`.
+Generates the complete static website from the database. Exports `website/data/games.json`, generates individual game detail pages, index page with current/upcoming hero sections, statistics, RSS/ICS feeds, and syncs images to `website/images/`. The `website/` folder is generated output and is not committed; CI and the Pages workflow rebuild it from the database.
 
 ```bash
 python3 generate_website.py
@@ -280,7 +280,7 @@ Runs automatically with:
 1. Shallow checkout
 2. Run **`scripts/api_hash_check.py`** — if the API payload matches `output/.api_hash`, the workflow skips installing Python dependencies, running `scrape_epic_games.py`, and all commit/deploy steps (fast path)
 3. If the API changed: set up **Python 3.12**, install dependencies, run **`scrape_epic_games.py`**
-4. If `output/epic_games.db` or `output/images/` changed: run **`generate_website.py`**, commit outputs, configure Pages, upload artifact, deploy (with one retry on deploy failure)
+4. If `output/epic_games.db` or `output/images/` changed: run **`generate_website.py`**, commit outputs, verify the generated site, configure Pages, upload the `website/` artifact, deploy (with one retry on deploy failure)
 5. If only the hash metadata needs updating: commit **`output/.api_hash`**
 
 **Concurrency**: New runs cancel older in-progress **pages** workflow runs.

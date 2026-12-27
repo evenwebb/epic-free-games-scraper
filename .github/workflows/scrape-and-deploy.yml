@@ -132,6 +132,13 @@ jobs:
             done
           fi
 
+      - name: Verify generated website
+        if: steps.check.outputs.api_unchanged != 'true' && steps.changes.outputs.changed == 'true'
+        run: |
+          test -f website/index.html
+          test -f website/data/games.json
+          python3 -c 'import json; d=json.load(open("website/data/games.json")); assert d["lastUpdated"]; assert d["currentGames"] or d["upcomingGames"]'
+
       - if: steps.check.outputs.api_unchanged != 'true' && steps.changes.outputs.changed == 'true'
         uses: actions/configure-pages@v6
 
