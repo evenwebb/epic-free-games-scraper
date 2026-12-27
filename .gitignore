@@ -24,6 +24,13 @@ Thumbs.db
 # Logs
 *.log
 
+# Test coverage artifacts
+.coverage
+htmlcov/
+
+# Legacy empty database at the repo root (the real one lives in output/)
+epic_free_games.db
+
 # Temporary script cache files
 output/failed_google_validations.txt
 output/scrape_run_summary.json

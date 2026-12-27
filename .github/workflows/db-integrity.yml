@@ -5,6 +5,9 @@ on:
     - cron: '0 8 * * 1'  # Every Monday 8am UTC
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 jobs:
   integrity-check:
     runs-on: ubuntu-24.04
@@ -14,7 +17,4 @@ jobs:
           fetch-depth: 1
 
       - name: Verify database integrity
-        run: |
-          sqlite3 output/epic_games.db "PRAGMA integrity_check;"
-          sqlite3 output/epic_games.db "PRAGMA foreign_key_check;"
-          echo "Database integrity check passed"
+        run: python3 scripts/db_integrity_check.py output/epic_games.db

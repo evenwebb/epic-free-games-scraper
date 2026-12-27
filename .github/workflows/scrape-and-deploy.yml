@@ -57,16 +57,27 @@ jobs:
           pip install -q -r requirements.txt
           python3 scrape_epic_games.py
 
+      - name: Verify database integrity
+        if: steps.check.outputs.api_unchanged != 'true'
+        run: python3 scripts/db_integrity_check.py output/epic_games.db
+
       - name: Check db/images changes
         id: changes
         if: steps.check.outputs.api_unchanged != 'true'
         run: |
-          # Only build/deploy when db or images changed - skip if only .api_hash changed
-          if [ "${{ github.event_name }}" != "push" ] && git diff --quiet output/epic_games.db output/images/ 2>/dev/null; then
-            echo "changed=false" >> $GITHUB_OUTPUT
+          # Only build/deploy when db or images changed - skip if only .api_hash changed.
+          # Include untracked image files so newly downloaded covers are never missed.
+          changed=false
+          if [ "${{ github.event_name }}" != "push" ]; then
+            if ! git diff --quiet -- output/epic_games.db output/images/ 2>/dev/null; then
+              changed=true
+            elif [ -n "$(git ls-files --others --exclude-standard -- output/images/)" ]; then
+              changed=true
+            fi
           else
-            echo "changed=true" >> $GITHUB_OUTPUT
+            changed=true
           fi
+          echo "changed=$changed" >> "$GITHUB_OUTPUT"
 
       - name: Build and commit
         if: steps.check.outputs.api_unchanged != 'true' && steps.changes.outputs.changed == 'true'

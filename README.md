@@ -297,6 +297,19 @@ On push / PR to **main** (same `paths-ignore` for Markdown-only changes):
 
 **Concurrency**: New commits cancel superseded CI runs on the same branch / PR.
 
+### `db-integrity.yml`
+
+Runs every Monday at 08:00 UTC (and on manual dispatch):
+
+1. Shallow checkout
+2. Runs **`scripts/db_integrity_check.py`** against `output/epic_games.db`
+
+The check fails the workflow if `PRAGMA integrity_check` is not `ok`, if
+`PRAGMA foreign_key_check` reports violations, if `games`, `promotions` or
+`scrape_history` is missing or empty, if a promotion references a missing game,
+if duplicate promotions exist, or if a game is missing a name or link. The same
+check runs after every scrape before the database is committed or deployed.
+
 ---
 
 ## Known Limitations
