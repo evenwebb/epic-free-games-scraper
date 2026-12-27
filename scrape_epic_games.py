@@ -30,6 +30,7 @@ from epic_client import (
 from image_processor import (
     apply_successful_image_updates_to_db,
     clear_orphaned_game_image_filenames,
+    is_holiday_placeholder_image,
     is_valid_cached_image,
     run_parallel_image_downloads,
 )
@@ -121,10 +122,25 @@ def collect_retry_and_mystery_download_tasks(all_games, games):
             if not is_valid_cached_image(img_path):
                 existing_games_missing_images[g['epic_id']] = g
 
-    mystery_games_to_update = [g for g in all_games
-                               if 'mystery' in g['name'].lower()]
-
     api_games_by_id = {game.get('id'): game for game in games if game.get('id')}
+
+    mystery_games_to_update = {
+        g['epic_id']: g for g in all_games if 'mystery' in g['name'].lower()
+    }
+    # Self-heal released games that still carry the shared mystery teaser art.
+    for g in all_games:
+        if g['epic_id'] in mystery_games_to_update:
+            continue
+        image_filename = g.get('image_filename')
+        if not image_filename:
+            continue
+        image_path = os.path.join(Config.IMAGES_DIR, image_filename)
+        if not is_holiday_placeholder_image(image_path):
+            continue
+        api_game = api_games_by_id.get(g['epic_id'])
+        api_name = (api_game or {}).get('title', '')
+        if api_game and 'mystery' not in api_name.lower():
+            mystery_games_to_update[g['epic_id']] = g
     retry_download_tasks = []
     mystery_update_tasks = []
 
@@ -141,16 +157,14 @@ def collect_retry_and_mystery_download_tasks(all_games, games):
                         'game': db_game['name'], 'type': 'retry',
                     })
 
-    for db_game in mystery_games_to_update:
+    for db_game in mystery_games_to_update.values():
         epic_id = db_game['epic_id']
         api_game = api_games_by_id.get(epic_id)
         if api_game:
             api_name = api_game.get('title', '')
             db_name = db_game['name']
-            is_revealed = (
-                'mystery' not in api_name.lower()
-                and api_name.lower() != db_name.lower()
-            )
+            api_is_mystery = 'mystery' in api_name.lower()
+            is_revealed = not api_is_mystery and api_name.lower() != db_name.lower()
             image_url = get_game_image_url(api_game)
             if image_url:
                 image_filename = f"{sanitize_filename(epic_id)}.jpg"
@@ -160,6 +174,7 @@ def collect_retry_and_mystery_download_tasks(all_games, games):
                     'epic_id': epic_id, 'old_name': db_name,
                     'new_name': api_name if is_revealed else db_name,
                     'update_name': is_revealed,
+                    'force': not api_is_mystery,
                     'game': api_name if is_revealed else db_name,
                     'type': 'mystery_update',
                 })

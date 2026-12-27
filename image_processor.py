@@ -16,6 +16,12 @@ KNOWN_PLACEHOLDER_MD5S = {
     '12e669fb945b4b7dbcacf77f7d131214',
 }
 
+# Shared teaser art used for unreleased daily mystery games. It is valid for an
+# unrevealed mystery offer, but must be replaced once the real game is revealed.
+HOLIDAY_PLACEHOLDER_MD5S = {
+    'c17235bf1c30e26b8c11c77dce8699bc',
+}
+
 
 def _md5_of_file(file_path):
     """Compute MD5 hash of a file. Returns None if file cannot be read."""
@@ -30,6 +36,12 @@ def _is_placeholder_image(file_path):
     """Check if a file is a known placeholder image by its MD5 hash."""
     md5 = _md5_of_file(file_path)
     return md5 is not None and md5 in KNOWN_PLACEHOLDER_MD5S
+
+
+def is_holiday_placeholder_image(file_path):
+    """Check if a cached file is the shared mystery-game teaser art."""
+    md5 = _md5_of_file(file_path)
+    return md5 is not None and md5 in HOLIDAY_PLACEHOLDER_MD5S
 
 
 def is_valid_cached_image(file_path):
@@ -52,9 +64,9 @@ def is_valid_cached_image(file_path):
         return False
 
 
-def download_and_convert_image(image_url, output_path, session=None):
+def download_and_convert_image(image_url, output_path, session=None, force=False):
     """Download an image and convert to optimized JPG."""
-    if is_valid_cached_image(output_path):
+    if not force and is_valid_cached_image(output_path):
         return True
     if not validate_url(image_url):
         raise ValueError(f"Invalid or unsafe URL: {image_url}")
@@ -131,12 +143,12 @@ def download_and_convert_image(image_url, output_path, session=None):
         raise RuntimeError(f"Failed to process/save image to {output_path}: {e}") from e
 
 
-def download_image_task(image_url, image_path, game_title, session, retries=2):
+def download_image_task(image_url, image_path, game_title, session, retries=2, force=False):
     """Task wrapper for parallel image downloading with retry logic."""
     last_error = None
     for attempt in range(retries + 1):
         try:
-            download_and_convert_image(image_url, image_path, session=session)
+            download_and_convert_image(image_url, image_path, session=session, force=force)
             if os.path.exists(image_path) and os.path.getsize(image_path) > 0:
                 return {'success': True, 'game': game_title, 'path': image_path}
             last_error = f"File was not created: {image_path}"
@@ -177,6 +189,7 @@ def run_parallel_image_downloads(download_tasks, session):
                 task['path'],
                 _download_task_display_name(task),
                 session,
+                force=task.get('force', False),
             ): task
             for task in download_tasks
         }

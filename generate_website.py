@@ -10,6 +10,7 @@ import os
 import re
 import shutil
 import sys
+from collections import defaultdict
 from datetime import datetime, timezone
 from db_manager import DatabaseManager
 from epic_client import resolve_tag_names
@@ -231,10 +232,13 @@ def export_data_json(db):
     except Exception:
         pass
 
+    daily_events = load_daily_giveaway_events(db)
+
     # Create main data export
     data_export = {
         'lastUpdated': datetime.now(timezone.utc).isoformat().replace('+00:00', 'Z'),
         'sellerStats': seller_stats,
+        'dailyGiveawayEvents': daily_events,
         'statistics': {
             'totalGames': stats.get('total_games', 0),
             'totalPromotions': stats.get('total_promotions', 0),
@@ -321,6 +325,323 @@ def holiday_event_banner(games, now=None):
         '<strong>&#10052; Epic Holiday Giveaways</strong>'
         f'<p>{message}</p></aside>'
     )
+
+
+def _parse_event_dt(value):
+    if isinstance(value, datetime):
+        dt = value
+    else:
+        dt = datetime.fromisoformat(str(value).replace("Z", "+00:00"))
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _format_event_day(dt):
+    return f"{dt.day} {dt.strftime('%b')}"
+
+
+def _format_event_range(start, end):
+    if start.date() == end.date():
+        return f"{_format_event_day(start)} {start.year}"
+    if start.year == end.year:
+        return f"{_format_event_day(start)} - {_format_event_day(end)} {start.year}"
+    return f"{_format_event_day(start)} {start.year} - {_format_event_day(end)} {end.year}"
+
+
+def _holiday_season_year(start):
+    if start.month == 12:
+        return start.year
+    if start.month == 1 and start.day <= 10:
+        return start.year - 1
+    if start.month == 11 and start.day >= 15:
+        return start.year
+    return None
+
+
+def _event_status(start, end, now):
+    if start <= now <= end:
+        return "live"
+    if now < start:
+        return "upcoming"
+    return "past"
+
+
+def _themed_event_meta(start):
+    if start.month == 5 and start.day == 4:
+        return {
+            "theme": "starwars",
+            "kicker": "May the 4th",
+            "title": "May the 4th",
+            "subtitle": "Star Wars Day 24-hour giveaway",
+        }
+    if start.month == 8 and start.day == 13:
+        return {
+            "theme": "launch",
+            "kicker": "Launch day",
+            "title": "Launch Day Giveaway",
+            "subtitle": "Free for 24 hours on release day",
+        }
+    if start.month == 9 and start.day == 28:
+        return {
+            "theme": "surprise",
+            "kicker": "Special event",
+            "title": "Surprise 24-Hour Giveaway",
+            "subtitle": "One day only",
+        }
+    return {
+        "theme": "surprise",
+        "kicker": "Special event",
+        "title": "24-Hour Giveaway",
+        "subtitle": "One day only",
+    }
+
+
+def group_daily_giveaway_events(rows, now=None):
+    """Group 24-hour promotions into Christmas game-a-day runs and themed one-day events."""
+    now = now or datetime.now(timezone.utc)
+    if now.tzinfo is None:
+        now = now.replace(tzinfo=timezone.utc)
+    else:
+        now = now.astimezone(timezone.utc)
+
+    parsed = []
+    for row in rows:
+        try:
+            start = _parse_event_dt(row["start_date"])
+            end = _parse_event_dt(row["end_date"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        hours = (end - start).total_seconds() / 3600
+        if not (23 <= hours <= 25):
+            continue
+        parsed.append((start, end, row))
+
+    holiday_groups = defaultdict(list)
+    themed_groups = defaultdict(list)
+    for start, end, row in parsed:
+        season = _holiday_season_year(start)
+        if season is not None:
+            holiday_groups[season].append((start, end, row))
+        else:
+            themed_groups[start.date()].append((start, end, row))
+
+    def make_game(start, end, row):
+        epic_id = row.get("epic_id") or ""
+        name = row.get("name") or "Unknown game"
+        image_filename = row.get("image_filename")
+        return {
+            "id": row.get("id"),
+            "epicId": epic_id,
+            "name": name,
+            "image": f"images/{image_filename}" if image_filename else None,
+            "detailSlug": f"{slugify(name)}-{epic_id[:8]}",
+            "link": row.get("link"),
+            "startDate": start.isoformat().replace("+00:00", "Z"),
+            "endDate": end.isoformat().replace("+00:00", "Z"),
+            "dateLabel": _format_event_day(start),
+            "status": _event_status(start, end, now),
+        }
+
+    events = []
+    for season, group in holiday_groups.items():
+        distinct_days = {start.date() for start, _, _ in group}
+        if len(distinct_days) < 3:
+            continue
+        group.sort(key=lambda item: (item[0], (item[2].get("name") or "").lower()))
+        start = min(item[0] for item in group)
+        end = max(item[1] for item in group)
+        events.append({
+            "id": f"holiday-{season}",
+            "kind": "holiday",
+            "theme": "christmas",
+            "kicker": "Christmas game-a-day",
+            "title": f"Holiday Sale {season}",
+            "subtitle": "A new game every day for Christmas",
+            "dateRange": _format_event_range(start, end),
+            "startDate": start.isoformat().replace("+00:00", "Z"),
+            "endDate": end.isoformat().replace("+00:00", "Z"),
+            "status": _event_status(start, end, now),
+            "dayCount": len(distinct_days),
+            "gameCount": len(group),
+            "games": [make_game(s, e, r) for s, e, r in group],
+        })
+
+    for day, group in themed_groups.items():
+        group.sort(key=lambda item: (item[0], (item[2].get("name") or "").lower()))
+        start = min(item[0] for item in group)
+        end = max(item[1] for item in group)
+        meta = _themed_event_meta(start)
+        events.append({
+            "id": f"event-{day.isoformat()}",
+            "kind": "themed",
+            **meta,
+            "dateRange": _format_event_range(start, end),
+            "startDate": start.isoformat().replace("+00:00", "Z"),
+            "endDate": end.isoformat().replace("+00:00", "Z"),
+            "status": _event_status(start, end, now),
+            "dayCount": 1,
+            "gameCount": len(group),
+            "games": [make_game(s, e, r) for s, e, r in group],
+        })
+
+    status_order = {"live": 0, "upcoming": 1, "past": 2}
+    events.sort(key=lambda event: (
+        status_order.get(event["status"], 3),
+        -_parse_event_dt(event["startDate"]).timestamp(),
+    ))
+    return events
+
+
+def load_daily_giveaway_events(db, now=None):
+    with db.get_connection() as conn:
+        rows = conn.execute("""
+            SELECT g.id, g.epic_id, g.name, g.image_filename, g.link,
+                   p.start_date, p.end_date
+            FROM games g
+            JOIN promotions p ON p.game_id = g.id
+            WHERE g.platform = 'PC'
+              AND ABS((julianday(p.end_date) - julianday(p.start_date)) * 24 - 24) <= 1.5
+            ORDER BY p.start_date ASC, g.name ASC
+        """).fetchall()
+    return group_daily_giveaway_events([dict(row) for row in rows], now=now)
+
+
+def _event_icon(theme):
+    if theme == "christmas":
+        return (
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" '
+            'stroke-linecap="round" aria-hidden="true">'
+            '<path d="M12 2v20M4.2 6.5l15.6 11M19.8 6.5L4.2 17.5M12 5l-2-2M12 5l2-2M12 19l-2 2M12 19l2 2'
+            'M5.5 10l-2.6-.7M5.5 14l-2.6.7M18.5 10l2.6-.7M18.5 14l2.6.7"/></svg>'
+        )
+    if theme == "starwars":
+        return (
+            '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
+            '<path d="M12 2l2.9 6.26 6.85.63-5.17 4.6 1.52 6.71L12 16.77 5.9 20.2l1.52-6.71L2.25 8.89l6.85-.63L12 2z"/></svg>'
+        )
+    if theme == "launch":
+        return (
+            '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" '
+            'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+            '<path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/>'
+            '<path d="M12 15l-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/>'
+            '<path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0M12 15v5s3.03-.55 4-2c1.08-1.62 0-5 0-5"/></svg>'
+        )
+    return (
+        '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">'
+        '<path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/>'
+        '<path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z"/></svg>'
+    )
+
+
+def _render_event_game(game):
+    name = html.escape(game["name"])
+    href = f"game/{html.escape(game['detailSlug'])}.html"
+    if game.get("image"):
+        image = (
+            f'<img src="{html.escape(game["image"])}" alt="{name}" loading="lazy">'
+        )
+    else:
+        image = '<div class="event-game-placeholder">No image</div>'
+    badge = ""
+    if game.get("status") == "live":
+        badge = '<span class="event-game-badge event-game-badge--live">Live</span>'
+    elif game.get("status") == "upcoming":
+        badge = '<span class="event-game-badge event-game-badge--soon">Soon</span>'
+    return (
+        f'<a class="event-game" href="{href}" title="{name}" role="listitem">'
+        f'<div class="event-game-art">{image}{badge}</div>'
+        f'<div class="event-game-name">{name}</div>'
+        f'<div class="event-game-date">{html.escape(game["dateLabel"])}</div>'
+        f'</a>'
+    )
+
+
+def _render_event_card(event, featured=False):
+    theme = html.escape(event["theme"])
+    icon = _event_icon(event["theme"])
+    title = html.escape(event["title"])
+    subtitle = html.escape(event["subtitle"])
+    kicker = html.escape(event["kicker"])
+    date_range = html.escape(event["dateRange"])
+    game_count = event["gameCount"]
+    game_word = "game" if game_count == 1 else "games"
+    pills = [f'<span class="event-pill">{game_count} {game_word}</span>']
+    if event.get("kind") == "holiday" and event.get("dayCount", 0) > 1:
+        day_word = "day" if event["dayCount"] == 1 else "days"
+        pills.insert(0, f'<span class="event-pill">{event["dayCount"]} {day_word}</span>')
+    if event.get("status") == "live":
+        pills.insert(0, '<span class="event-pill event-pill--live">Live now</span>')
+    elif event.get("status") == "upcoming":
+        pills.insert(0, '<span class="event-pill event-pill--upcoming">Upcoming</span>')
+    games_html = "\n".join(_render_event_game(game) for game in event["games"])
+    featured_class = " event-card--featured" if featured else ""
+    return f"""
+        <article class="event-card event-card--{theme}{featured_class}">
+            <div class="event-card-decor" aria-hidden="true">{icon}</div>
+            <header class="event-head">
+                <div class="event-heading">
+                    <span class="event-kicker">{kicker}</span>
+                    <div class="event-title-row">
+                        <span class="event-icon" aria-hidden="true">{icon}</span>
+                        <h3 class="event-title">{title}</h3>
+                    </div>
+                    <p class="event-subtitle">{subtitle} <span class="event-dot">&middot;</span> {date_range}</p>
+                </div>
+                <div class="event-pills">{''.join(pills)}</div>
+            </header>
+            <div class="event-games" role="list" aria-label="{title} games">
+                {games_html}
+            </div>
+        </article>"""
+
+
+def generate_daily_events_html(events):
+    if not events:
+        return ""
+    featured = None
+    rest = list(events)
+    if rest and rest[0].get("status") in ("live", "upcoming"):
+        featured = rest.pop(0)
+    holiday_count = sum(1 for event in events if event.get("kind") == "holiday")
+    themed_count = sum(1 for event in events if event.get("kind") == "themed")
+    total_games = sum(event.get("gameCount", 0) for event in events)
+    summary_parts = []
+    if holiday_count:
+        word = "event" if holiday_count == 1 else "events"
+        summary_parts.append(f"{holiday_count} Christmas {word}")
+    if themed_count:
+        word = "event" if themed_count == 1 else "events"
+        summary_parts.append(f"{themed_count} themed {word}")
+    word = "game" if total_games == 1 else "games"
+    summary_parts.append(f"{total_games} daily {word}")
+    summary = "".join(
+        f'<span class="events-summary-chip">{html.escape(part)}</span>' for part in summary_parts
+    )
+    featured_html = (
+        f'<div class="events-featured">{_render_event_card(featured, featured=True)}</div>'
+        if featured else ""
+    )
+    grid_html = (
+        '<div class="events-grid">' + "".join(_render_event_card(event) for event in rest) + "</div>"
+        if rest else ""
+    )
+    return f"""
+    <!-- Game-a-Day Events Section -->
+    <section class="events-section" id="game-a-day-events">
+        <div class="container">
+            <div class="events-header">
+                <span class="events-eyebrow">Seasonal and special events</span>
+                <h2>Game-a-Day Events</h2>
+                <p>Every game from Epic's Christmas daily giveaways and other themed 24-hour events.</p>
+                <div class="events-summary">{summary}</div>
+            </div>
+            {featured_html}
+            {grid_html}
+        </div>
+    </section>
+"""
 
 
 def generate_html(data):
@@ -463,6 +784,8 @@ def generate_html(data):
             </div>
         </div>
     </section>
+
+    {generate_daily_events_html(data.get('dailyGiveawayEvents', []))}
 
     <!-- Statistics Dashboard -->
     <section class="stats-section" id="statistics">
@@ -769,7 +1092,7 @@ def generate_manifest():
 
 def generate_sw():
     """Generate minimal service worker for offline caching."""
-    sw = """const CACHE = 'epic-free-games-v2';
+    sw = """const CACHE = 'epic-free-games-v3';
 const URLS = ['/epic-free-games-scraper/', '/epic-free-games-scraper/css/styles.css',
     '/epic-free-games-scraper/css/timeline.css', '/epic-free-games-scraper/js/app.js',
     '/epic-free-games-scraper/js/upcoming.js', '/epic-free-games-scraper/js/timeline.js',

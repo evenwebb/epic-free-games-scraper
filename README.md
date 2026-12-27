@@ -42,6 +42,7 @@ A complete system for tracking Epic Games Store free games since 2018, featuring
 - Individual game detail pages with metadata, price history, and promotion timeline
 - Hero section showing current free games with countdown timers
 - Coming Soon section for upcoming free games
+- Game-a-Day Events section highlighting Christmas daily giveaways and themed 24-hour events
 - Statistics dashboard with Chart.js visualizations
 - Dark mode toggle with automatic OS preference detection and persisted state
 - PWA support (installable, offline-capable via service worker)
@@ -113,7 +114,7 @@ python3 scrape_epic_games.py
 python3 generate_website.py
 ```
 
-The scraper retries missing or invalid images on later runs when those games still appear in the Epic free-games API.
+The scraper retries missing or invalid images on later runs when those games still appear in the Epic free-games API. Released holiday mystery games also force-redownload their real cover art to replace the shared teaser placeholder.
 
 ---
 
@@ -127,7 +128,7 @@ python3 scrape_epic_games.py
 ```
 
 ### `generate_website.py`
-Generates the complete static website from the database. Exports `website/data/games.json`, generates individual game detail pages, index page with current/upcoming hero sections, statistics, RSS/ICS feeds, and syncs images to `website/images/`. The generated site files under `website/` are not committed (only the CSS and JS source assets are tracked); CI and the Pages workflow rebuild the site from the database.
+Generates the complete static website from the database. Exports `website/data/games.json` (including grouped game-a-day events), generates individual game detail pages, index page with current/upcoming hero sections, game-a-day events, statistics, RSS/ICS feeds, and syncs images to `website/images/`. The generated site files under `website/` are not committed (only the CSS and JS source assets are tracked); CI and the Pages workflow rebuild the site from the database.
 
 ```bash
 python3 generate_website.py
@@ -227,6 +228,12 @@ stats = db.get_statistics()
 - Dedicated section for upcoming free games
 - Shows availability date and promotion duration
 - Links to add games to wishlist before they go free
+
+### Game-a-Day Events
+- Highlights every Christmas daily giveaway run from 2019 onward
+- Groups themed 24-hour events such as May the 4th, launch-day giveaways and surprise events
+- Featured live or upcoming event with all games visible, plus past event cards
+- Shows live/upcoming badges and links to each game detail page
 
 ### Timeline View
 - All games organised by year and month
