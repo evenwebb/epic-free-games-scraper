@@ -39,8 +39,20 @@ output/scrape_run_summary.json
 *.db-shm
 *.db-wal
 
-# Generated website - built from output/epic_games.db during CI and deploy
-website/
+# Generated website output - built from output/epic_games.db during CI and deploy.
+# website/css/ and website/js/ are source assets and stay tracked.
+website/api/
+website/data/
+website/game/
+website/images/
+website/index.html
+website/calendar.ics
+website/favicon.svg
+website/feed.xml
+website/manifest.json
+website/robots.txt
+website/sitemap.xml
+website/sw.js
 
 # DO NOT ignore output directory - we need it for GitHub Actions
 # The database and images need to be committed

@@ -127,7 +127,7 @@ python3 scrape_epic_games.py
 ```
 
 ### `generate_website.py`
-Generates the complete static website from the database. Exports `website/data/games.json`, generates individual game detail pages, index page with current/upcoming hero sections, statistics, RSS/ICS feeds, and syncs images to `website/images/`. The `website/` folder is generated output and is not committed; CI and the Pages workflow rebuild it from the database.
+Generates the complete static website from the database. Exports `website/data/games.json`, generates individual game detail pages, index page with current/upcoming hero sections, statistics, RSS/ICS feeds, and syncs images to `website/images/`. The generated site files under `website/` are not committed (only the CSS and JS source assets are tracked); CI and the Pages workflow rebuild the site from the database.
 
 ```bash
 python3 generate_website.py
